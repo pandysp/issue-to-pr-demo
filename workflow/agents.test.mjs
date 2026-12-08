@@ -1,7 +1,7 @@
-// pi da09a258 · 2026-12-08. Run Triage through Flue and the real Codex provider; only the Codex binary is a fixture.
+// pi da09a258 · 2026-12-08; design B spike: pi 0da04c1c · 2026-12-08. Run Triage through Flue and the real Codex provider; only the Codex binary is a fixture.
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { memory, start } from '@flue/runtime/node';
@@ -14,7 +14,7 @@ const decision = {
   acceptance: 'test/export.test.mjs passes', files: ['src/export.mjs'], questions: [],
 };
 
-test('triage records its decision, and a re-delivered issue starts no second run', async (t) => {
+test('triage records its decision through Flue and the Codex adapter', async (t) => {
   const home = mkdtempSync(join(tmpdir(), 'agents-test-'));
   const originalPath = process.env.PATH;
   t.after(() => {
@@ -39,9 +39,6 @@ test('triage records its decision, and a re-delivered issue starts no second run
   const first = await runAgent(Triage, 'triage', 7, signal, receipts);
   assert.deepEqual(first.reply.data.triage, decision);
   assert.equal(first.receipts.length, 1);
-
-  assert.equal(await runAgent(Triage, 'triage', 7, signal, receipts), null);
-  assert.equal(readFileSync(receipts, 'utf8').trim().split('\n').length, 1, 'the duplicate ran Codex again');
 });
 
 function installFakeCodex(home) {

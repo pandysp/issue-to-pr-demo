@@ -82,9 +82,9 @@ The [sample data](data/orders.json) contains three orders. On the demo baseline 
 
 - **Access.** GitHub organization membership alone (`MEMBER`) does not start a run. Use a trusted machine and trusted collaborators: sandboxing limits writes and network access but does **not** hide every file your user can read. The listener does not pass its GitHub token to Codex in the worker environment.
 - **Changes.** The workflow labels a run low risk only if all proposed files are under `src/` or `test/`. It checks the actual diff again before opening a PR. The patch is visible on GitHub before human review; the agent's free-form implementation summary stays out of the PR.
-- **Evidence.** The workflow runs tests itself in a read-only sandbox with networking disabled. The PR includes test counts rather than raw output. Each issue's triage and implementation start only once: a re-delivered issue whose triage already exists is skipped, so it doesn't start a second run.
-- **Private state.** The dedicated Codex login, database, log and model receipts live under `~/.local/state/issue-to-pr-demo/<owner>/<repo>/` (lowercase). Keep this directory private and outside the checkout. Each listener uses its own [temporary checkouts](workflow/checkouts.mjs). The implementation and the test baseline both start at the commit triage inspected. Reaching the time limit removes that listener’s checkouts. Interrupting it with Ctrl-C can leave its `checkouts-*` directory behind. Once that listener has stopped, you can delete its temporary checkouts without deleting the login or run history.
-- **Changing directories or upgrading.** The first run requires an empty state directory and marks it for your fork. If the listener rejects a directory from an earlier version, leave it intact. This happens with every directory from the Flue 2 version, because Flue 3 can't read its run history. Pick a new path outside the checkout and use it for both commands. For example, from `workflow/`:
+- **Evidence.** The workflow runs tests itself in a read-only sandbox with networking disabled. The PR includes test counts rather than raw output. A listener handles each issue once: it only moves forward through the issue list, and it skips an issue that already has a `risk:` label. Run one listener per fork; a second one would pick up the same new issues.
+- **Private state.** The dedicated Codex login, the log, the per-issue results and the model receipts live under `~/.local/state/issue-to-pr-demo/<owner>/<repo>/` (lowercase). Keep this directory private and outside the checkout. Each listener uses its own [temporary checkouts](workflow/checkouts.mjs). The implementation and the test baseline both start at the commit triage inspected. Reaching the time limit removes that listener’s checkouts. Interrupting it with Ctrl-C can leave its `checkouts-*` directory behind. Once that listener has stopped, you can delete its temporary checkouts without deleting the login or the log.
+- **Changing directories.** The first run requires an empty state directory and marks it for your fork. If the listener rejects a directory, leave it intact. Pick a new path outside the checkout and use it for both commands. For example, from `workflow/`:
 
   ```sh
   STATE="$HOME/.local/state/issue-to-pr-demo-v2/$REPO"
@@ -92,11 +92,11 @@ The [sample data](data/orders.json) contains three orders. On the demo baseline 
   node listen.mjs --repo "$REPO" --state-dir "$STATE" --minutes 20
   ```
 
-  Sign in again rather than copying credentials. A new state directory starts a new local run history.
+  Sign in again rather than copying credentials.
 - **Setup check.** `node listen.mjs --repo "$REPO" --check` confirms the login method and repository access without starting a listener or consuming model usage. It reports the requested model; the first issue tests whether your account can use it.
 
 </details>
 
 [MIT license](LICENSE)
 
-<!-- pi 018634af · 2026-11-20T16:02+01:00 -->
+<!-- pi 018634af · 2026-11-20T16:02+01:00; design B spike: pi 0da04c1c · 2026-12-08T16:10+01:00 -->

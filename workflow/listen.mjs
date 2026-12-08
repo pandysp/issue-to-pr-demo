@@ -1,13 +1,13 @@
 // Entry point: watch one repository for new issues during a bounded demo window.
 // Run from workflow/: node listen.mjs --repo OWNER/REPO --minutes 20
-// pi 018634af · 2026-11-20T15:54+01:00; Flue 3: pi da09a258 · 2026-12-08
+// pi 018634af · 2026-11-20T15:54+01:00; Flue 3: pi da09a258 · 2026-12-08; design B spike: pi 0da04c1c · 2026-12-08
 import { execFileSync, spawnSync } from 'node:child_process';
 import { appendFileSync, chmodSync, existsSync, mkdirSync, readdirSync, readFileSync, realpathSync, writeFileSync } from 'node:fs';
 import { homedir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { setTimeout as delay } from 'node:timers/promises';
 import { parseArgs } from 'node:util';
-import { sqlite, start } from '@flue/runtime/node';
+import { start } from '@flue/runtime/node';
 import { Implement, Triage } from './agents.mjs';
 import { CODEX_MODEL, codexCliProvider, workerEnv } from './codex-provider.mjs';
 import { openCheckouts } from './checkouts.mjs';
@@ -41,7 +41,7 @@ if (!repository.has_issues || !repository.permissions?.push) {
   throw new Error(`Enable Issues and grant ${author.login} write access to ${repo}.`);
 }
 console.log(`GitHub: ${author.login} → ${repository.full_name} (${repository.default_branch}); Codex: ChatGPT, requested model ${CODEX_MODEL}/high`);
-if (options.check) process.exit(0); // No model call, database or listener needed for a setup check.
+if (options.check) process.exit(0); // No model call or listener needed for a setup check.
 
 // Both agents use the same model. Only Implement gets a writable checkout.
 using checkouts = openCheckouts(statePaths.state, `https://github.com/${repo}.git`);
@@ -49,7 +49,6 @@ const dirs = { ...statePaths, ...checkouts };
 if (!existsSync(dirs.receipts)) writeFileSync(dirs.receipts, '');
 await using flue = await start({
   agents: [Triage, Implement],
-  db: sqlite(join(dirs.state, 'agents')), // a directory: one SQLite file per agent instance
   providers: [codexCliProvider({
     readOnlyCwd: dirs.main, workspaceCwd: dirs.work,
     receiptsPath: dirs.receipts, codexHome: dirs.codexHome,
@@ -106,12 +105,10 @@ function preparePrivateState(repo, requestedDirectory) {
   }
   const marker = join(state, '.issue-to-pr-state');
   if (!existsSync(marker)) {
-    if (readdirSync(state).length) throw new Error(`Refusing to use ${state}. Choose an empty directory for --state-dir; see “Changing directories or upgrading” in the README.`);
+    if (readdirSync(state).length) throw new Error(`Refusing to use ${state}. Choose an empty directory for --state-dir; see “Changing directories” in the README.`);
     writeFileSync(marker, repo.toLowerCase(), { flag: 'wx', mode: 0o600 });
   }
   if (readFileSync(marker, 'utf8') !== repo.toLowerCase()) throw new Error('This state directory belongs to a different repository.');
-  // Flue 3 can't read Flue 2's run history; reusing the directory would silently forget which issues already ran.
-  if (existsSync(join(state, 'flue.db'))) throw new Error(`Refusing to use ${state}: its run history is from Flue 2, which this version can't read. Choose an empty directory for --state-dir; see “Changing directories or upgrading” in the README.`);
   chmodSync(state, 0o700); // mkdir's mode only applies when it creates the directory.
   const codexHome = join(state, 'codex-home');
   mkdirSync(codexHome, { recursive: true, mode: 0o700 });
