@@ -28,7 +28,7 @@ export function Triage() {
     async run({ data }) {
       // Persist the decision under the “triage” key that handleIssue reads after dispatch.
       write(data);
-      // No terminate: in Flue 3.0.0-beta.1 a write from a tool that ends the turn is lost (upstream issue pending).
+      // No terminate: in Flue 3.0.0-beta.1 a write from a tool that ends the turn is lost (withastro/flue#971).
       // The Codex provider ends the turn after this result anyway, so this costs one no-op turn.
       return 'Recorded.';
     },
