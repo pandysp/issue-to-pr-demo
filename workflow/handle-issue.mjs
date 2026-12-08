@@ -1,13 +1,13 @@
 // Follow one ticket: listen.mjs calls handleIssue() once it spots a new issue.
 // Start at that function below. Helpers are grouped by when the workflow needs them.
-// pi 018634af · 2026-11-20T15:54+01:00
+// pi 018634af · 2026-11-20T15:54+01:00; Flue 3: pi da09a258 · 2026-12-08
 // This process uses gh to write to GitHub. Codex does not inherit its GitHub credentials
 // in the environment; sandboxing does not hide every readable file on the host.
 import { execFileSync } from 'node:child_process';
 import { cpSync, existsSync, lstatSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { AgentInstanceExistsError, init } from '@flue/runtime';
+import { init } from '@flue/runtime';
 import { Implement, Triage } from './agents.mjs';
 import { CODEX_MODEL } from './codex-provider.mjs';
 
@@ -39,14 +39,9 @@ export async function handleIssue({ repo, number, dirs, log, author, baseBranch 
 
   // 2. Ask for a decision, not a patch. Triage can read the project but can't edit it.
   sh('git', ['-C', dirs.main, 'pull', '-q', '--ff-only']);
-  let triage;
-  try {
-    triage = await runAgent(Triage, 'triage', number, issueOpenedSignal(repo, issue), dirs.receipts);
-  } catch (error) {
-    if (error instanceof AgentInstanceExistsError) return { status: 'skipped', reason: 'triage already started' };
-    throw error;
-  }
-  const decision = triage.reply.data.triage?.at(-1);
+  const triage = await runAgent(Triage, 'triage', number, issueOpenedSignal(repo, issue), dirs.receipts);
+  if (!triage) return { status: 'skipped', reason: 'triage already started' };
+  const decision = triage.reply.data.triage; // the latest value written under “triage”
   if (!decision) throw new Error(`#${number}: triage finished without recording a decision`);
 
   // 3. The model recommends; the workflow enforces scope and applies the GitHub label.
@@ -67,6 +62,7 @@ export async function handleIssue({ repo, number, dirs, log, author, baseBranch 
   if (existingPRs.length) return { status: 'skipped', reason: 'pull request already exists' };
   dirs.prepareFix(branch);
   const implementation = await runAgent(Implement, 'implement', number, fixRequest(number, issue, decision), dirs.receipts);
+  if (!implementation) throw new Error(`#${number}: implementation already started`);
 
   // 5. An agent saying “fixed” is not enough. Verify its diff and test results before pushing.
   const evidence = verifyFix(dirs, number);
@@ -206,13 +202,27 @@ function assertReceipts(receipts, what) {
 }
 
 // Record only this call's receipts, not receipts left by earlier issues.
-async function runAgent(agent, stage, number, message, receiptFile) {
+// Returns null when this stage already ran for the issue: a re-delivered issue must not start a second run.
+export async function runAgent(agent, stage, number, message, receiptFile) {
   const offset = existsSync(receiptFile) ? readFileSync(receiptFile, 'utf8').length : 0;
   const id = `issue-${number}-${stage}`;
-  const handle = init(agent, { id, uid: null }); // create-only: a re-delivered issue cannot start a second run
-  const receipt = await handle.dispatch({ message });
+  const handle = init(agent, { id });
+  if (await instanceExists(handle)) return null;
+  // The request id also deduplicates the send itself, should two deliveries race past the check above.
+  const receipt = await handle.dispatch({ message, requestId: id });
   const reply = await handle.read(receipt);
+  if (reply.status !== 'done') throw new Error(`${stage}: run ended ${reply.reason}${reply.detail ? ` (${JSON.stringify(reply.detail)})` : ''}`);
   const receipts = receiptsSince(receiptFile, offset);
   assertReceipts(receipts, stage);
   return { reply, receipts };
+}
+
+async function instanceExists(handle) {
+  try {
+    await handle.view();
+    return true;
+  } catch (error) {
+    if (error.status === 404 && error.type === 'agent_instance_not_found') return false;
+    throw error;
+  }
 }

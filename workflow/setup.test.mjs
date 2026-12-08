@@ -24,7 +24,7 @@ test('a fork owner signs in and checks their fork without starting a listener', 
   const check = run(...repo, '--check');
   assert.equal(check.status, 0, check.stderr);
   assert.match(check.stdout, /attendee → attendee\/export \(trunk\).*ChatGPT.*attendee-model\/high/);
-  assert.equal(existsSync(join(state, 'flue.db')), false);
+  assert.equal(existsSync(join(state, 'agents')), false);
 
   // An API-key login would bill a different account; it must not pass the check.
   writeFileSync(join(state, 'codex-home/test-status'), 'Logged in using an API key');
@@ -64,6 +64,16 @@ test('upgrade leaves the old login intact and signs in privately at the new path
   assert.equal(run(...args, '--check').status, 0);
   assert.equal(statSync(fresh).mode & 0o777, 0o700);
   assert.equal(readFileSync(oldLogin, 'utf8'), 'old fixture login');
+});
+
+test('a state directory with Flue 2 run history is refused', (t) => {
+  const home = mkdtempSync(join(tmpdir(), 'flue2-state-'));
+  t.after(() => rmSync(home, { recursive: true, force: true }));
+  const run = setupCommands(home);
+  const args = ['--repo', 'attendee/export', '--state-dir', join(home, 'state')];
+  assert.equal(run(...args, '--login').status, 0);
+  writeFileSync(join(home, 'state/flue.db'), '');
+  expectFailure(run(...args, '--check'), /run history is from Flue 2/);
 });
 
 function expectFailure(result, message) {

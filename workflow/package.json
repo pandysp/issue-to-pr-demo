@@ -8,12 +8,12 @@
     "test": "node --test *.test.mjs"
   },
   "dependencies": {
-    "@earendil-works/pi-ai": "1.5.2",
-    "@flue/runtime": "2.3.1",
+    "@earendil-works/pi-ai": "1.8.0",
+    "@flue/runtime": "3.0.0-beta.1",
     "valibot": "^1.1.0"
   },
   "overrides": {
-    "@earendil-works/pi-ai": "1.5.2"
+    "@earendil-works/pi-ai": "1.8.0"
   },
   "engines": {
     "node": ">=24"

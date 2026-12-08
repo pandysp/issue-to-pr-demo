@@ -1,4 +1,4 @@
-// pi 018634af · 2026-11-20T15:31+01:00
+// pi 018634af · 2026-11-20T15:31+01:00; Flue 3: pi da09a258 · 2026-12-08
 // The two Flue agents of the workflow. Both run the selected model at high effort through
 // the Codex CLI provider (codex-provider.mjs). Neither has a Flue sandbox, so Flue gives them no
 // file or shell tools; Codex's own sandbox decides what each call may touch.
@@ -28,7 +28,9 @@ export function Triage() {
     async run({ data }) {
       // Persist the decision under the “triage” key that handleIssue reads after dispatch.
       write(data);
-      return { output: 'Recorded.', terminate: true };
+      // No terminate: in Flue 3.0.0-beta.1 a write from a tool that ends the turn is lost (upstream issue pending).
+      // The Codex provider ends the turn after this result anyway, so this costs one no-op turn.
+      return 'Recorded.';
     },
   }));
   return [
