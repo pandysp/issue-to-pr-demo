@@ -1,4 +1,4 @@
-// pi 018634af · 2026-11-20T15:53+01:00. CLI checks; fake only GitHub and Codex, never call a model.
+// pi 018634af · 2026-11-20T15:53+01:00; design B spike: pi 0da04c1c · 2026-12-08T16:14+01:00. CLI checks; fake only GitHub and Codex, never call a model.
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { mkdtempSync, mkdirSync, chmodSync, statSync, readFileSync, writeFileSync, existsSync, rmSync } from 'node:fs';
@@ -24,7 +24,6 @@ test('a fork owner signs in and checks their fork without starting a listener', 
   const check = run(...repo, '--check');
   assert.equal(check.status, 0, check.stderr);
   assert.match(check.stdout, /attendee → attendee\/export \(trunk\).*ChatGPT.*attendee-model\/high/);
-  assert.equal(existsSync(join(state, 'flue.db')), false);
 
   // An API-key login would bill a different account; it must not pass the check.
   writeFileSync(join(state, 'codex-home/test-status'), 'Logged in using an API key');

@@ -14,7 +14,7 @@ import {
   createProvider, createAssistantMessageEventStream, getSystemMessageText, contentText,
 } from '@earendil-works/pi-ai';
 
-// pi 018634af · 2026-11-20T15:39+01:00
+// pi 018634af · 2026-11-20T15:39+01:00; design B spike: pi 0da04c1c · 2026-12-08
 export const CODEX_MODEL = process.env.DEMO_CODEX_MODEL ?? 'gpt-6.2-sol';
 if (!/^[a-zA-Z0-9][a-zA-Z0-9._-]*$/.test(CODEX_MODEL)) throw new Error('Invalid DEMO_CODEX_MODEL');
 export const workerEnv = (codexHome) => ({ PATH: process.env.PATH, HOME: homedir(), CODEX_HOME: codexHome, LANG: 'en_US.UTF-8' });
@@ -95,8 +95,7 @@ async function runTurn({ messages, stream, partial, effort, workspace, codexHome
   else emitText(stream, partial, run);
 }
 
-// Tools offered to the agent at this point of the transcript. Flue always adds its `task`
-// delegation tool; our agents declare no subagents, so it is inert and left out here.
+// Tools offered to the agent at this point of the transcript.
 function activeTools(messages) {
   const tools = new Map();
   for (const m of messages) {
@@ -104,7 +103,6 @@ function activeTools(messages) {
     for (const t of m.toolsAdded ?? []) tools.set(t.name, t);
     for (const t of m.toolsRemoved ?? []) tools.delete(t.name);
   }
-  tools.delete('task');
   return [...tools.values()];
 }
 
